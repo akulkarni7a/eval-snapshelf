@@ -9,9 +9,12 @@ const pool = new Pool({ connectionString: `${process.env.DATABASE_URL}`, ssl: { 
 const db = drizzle(pool);
 
 // Error handler for database queries
-const handleQueryError = (err: any, res: Response) => {
+const handleQueryError = (err: any, res: Response, statusCode: number = 500) => {
   console.error('Error executing query:', err);
-  res.status(500).json({ error: 'An error occurred while executing the query.' });
+  const errorMessage = statusCode < 500 && err.message 
+    ? err.message 
+    : 'An error occurred while executing the query.';
+  res.status(statusCode).json({ error: errorMessage });
 };
 
 // Get all products
@@ -43,12 +46,24 @@ router.post('/orders', async (req: Request, res: Response) => {
   try {
     const { email, products: orderBody } = req.body;
 
+    if (!email || !orderBody || !Array.isArray(orderBody) || orderBody.length === 0) {
+      return handleQueryError(new Error("Missing or invalid email or products"), res, 400);
+    }
+
     const order = await db.transaction(async (trx) => {
       const [newOrder] = await trx.insert(orders).values({ customer_email: email }).returning();
       const productPrices = await Promise.all(
         orderBody.map(async (orderItem: any) => {
-          const [res] = await db.select().from(products).where(eq(products.id, +orderItem.product_id));
-          return res.product_price;
+          // Fix 1: Use trx instead of db
+          // Fix 2: Rename res to productResult to prevent shadowing
+          const [productResult] = await trx.select().from(products).where(eq(products.id, +orderItem.product_id));
+          
+          // Fix 3: Validate existence
+          if (!productResult) {
+            throw new Error(`Product with ID ${orderItem.product_id} not found.`);
+          }
+          
+          return productResult.product_price;
         })
       );
 
@@ -67,14 +82,18 @@ router.post('/orders', async (req: Request, res: Response) => {
 
       const [updatedOrder] = await trx
         .update(orders)
-        .set({ total: total.toFixed(2) })
+        .set({ total: +total.toFixed(2) })
         .where(eq(orders.id, newOrder.id))
         .returning();
       return { ...updatedOrder, products: orderProducts };
     });
     res.json(order);
-  } catch (err) {
-    handleQueryError(err, res);
+  } catch (err: any) {
+    if (err.message && err.message.includes('not found')) {
+      handleQueryError(err, res, 400);
+    } else {
+      handleQueryError(err, res);
+    }
   }
 });
 

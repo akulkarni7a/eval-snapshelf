@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard, Alert } from 'react-native';
 import useCartStore from '@/state/cartStore';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,8 +26,20 @@ const CartScreen = () => {
     Keyboard.dismiss();
     try {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
-      setOrder(response);
-      clearCart();
+      if (!response) {
+        Alert.alert(
+          'Checkout Failed', 
+          'There was an issue processing your order. Please try again or remove unavailable items.'
+        );
+      } else {
+        setOrder(response);
+        clearCart();
+      }
+    } catch (error) {
+      Alert.alert(
+        'Checkout Failed', 
+        'An unexpected error occurred. Please try again.'
+      );
     } finally {
       setSubmitting(false);
     }
