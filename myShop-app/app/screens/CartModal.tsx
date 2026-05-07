@@ -7,6 +7,9 @@ import { Order, createOrder } from '@/api/api';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigation } from '@/navigation/ProductsStack';
 import ConfettiCannon from 'react-native-confetti-cannon';
+import Toast from 'react-native-toast-message';
+
+const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 const CartScreen = () => {
   const { products, total, reduceProduct, addProduct, clearCart } = useCartStore((state) => ({
@@ -22,12 +25,22 @@ const CartScreen = () => {
   const navigation = useNavigation<StackNavigation>();
 
   const onSubmitOrder = async () => {
+    if (!isValidEmail(email)) {
+      return;
+    }
     setSubmitting(true);
     Keyboard.dismiss();
     try {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
       setOrder(response);
       clearCart();
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Order Failed',
+        text2: 'There was an issue submitting your order. Please try again.',
+        visibilityTime: 4000,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -74,8 +87,17 @@ const CartScreen = () => {
           />
           <Text style={styles.totalText}>Total: ${total.toFixed(2)}</Text>
 
-          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} />
-          <TouchableOpacity style={[styles.submitButton, email === '' ? styles.inactive : null]} onPress={onSubmitOrder} disabled={email === '' || submitting}>
+          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          
+          {email !== '' && !isValidEmail(email) && (
+            <Text style={{ color: 'red', marginTop: 5, fontSize: 12 }}>Please enter a valid email address.</Text>
+          )}
+
+          <TouchableOpacity 
+            style={[styles.submitButton, (!isValidEmail(email) || submitting || products.length === 0) ? styles.inactive : null]} 
+            onPress={onSubmitOrder} 
+            disabled={!isValidEmail(email) || submitting || products.length === 0}
+          >
             <Text style={styles.submitButtonText}>{submitting ? 'Creating Order...' : 'Submit Order'}</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
