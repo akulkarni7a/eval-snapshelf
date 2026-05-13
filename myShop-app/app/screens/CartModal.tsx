@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard, Alert } from 'react-native';
 import useCartStore from '@/state/cartStore';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,17 +17,29 @@ const CartScreen = () => {
     clearCart: state.clearCart,
   }));
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigation = useNavigation<StackNavigation>();
 
   const onSubmitOrder = async () => {
+    setEmailError('');
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setEmailError('Please enter a valid email address.');
+      return;
+    }
+
     setSubmitting(true);
     Keyboard.dismiss();
     try {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
-      setOrder(response);
-      clearCart();
+      if (response) {
+        setOrder(response);
+        clearCart();
+      } else {
+        Alert.alert('Order Failed', 'Could not process your order. Please try again later.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -74,8 +86,23 @@ const CartScreen = () => {
           />
           <Text style={styles.totalText}>Total: ${total.toFixed(2)}</Text>
 
-          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} />
-          <TouchableOpacity style={[styles.submitButton, email === '' ? styles.inactive : null]} onPress={onSubmitOrder} disabled={email === '' || submitting}>
+          <TextInput 
+            style={styles.emailInput} 
+            placeholder="Enter your email" 
+            onChangeText={(text) => {
+              setEmail(text);
+              if (emailError) setEmailError('');
+            }} 
+            value={email}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          {emailError !== '' && <Text style={styles.errorText}>{emailError}</Text>}
+          <TouchableOpacity 
+            style={[styles.submitButton, (email === '' || products.length === 0) ? styles.inactive : null]} 
+            onPress={onSubmitOrder} 
+            disabled={email === '' || submitting || products.length === 0}
+          >
             <Text style={styles.submitButtonText}>{submitting ? 'Creating Order...' : 'Submit Order'}</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
@@ -149,6 +176,11 @@ const styles = StyleSheet.create({
   },
   inactive: {
     opacity: 0.5,
+  },
+  errorText: {
+    color: 'red',
+    marginTop: 5,
+    fontSize: 14,
   },
   submitButtonText: {
     color: '#1FE687',
