@@ -1,5 +1,5 @@
 import { InferModel } from 'drizzle-orm';
-import { doublePrecision, integer, pgTable, serial, text, varchar } from 'drizzle-orm/pg-core';
+import { doublePrecision, integer, pgTable, serial, text, varchar, timestamp } from 'drizzle-orm/pg-core';
 
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
@@ -9,12 +9,14 @@ export const products = pgTable('products', {
   product_price: doublePrecision('product_price').notNull(),
   product_stock: integer('product_stock').notNull(),
   product_image: text('product_image').notNull(),
+  created_at: timestamp('created_at').defaultNow().notNull(),
 });
 
 export const orders = pgTable('orders', {
   id: serial('id').primaryKey(),
   customer_email: varchar('customer_email', { length: 100 }).notNull(),
   total: doublePrecision('total').default(0),
+  created_at: timestamp('created_at').defaultNow().notNull(),
 });
 
 export const order_items = pgTable('order_items', {

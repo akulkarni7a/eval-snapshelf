@@ -15,7 +15,10 @@ const app = express();
 app.use(express.json());
 
 import shopRouter from './shop';
+import adminRouter from './admin';
+
 app.use(shopRouter);
+app.use('/admin', adminRouter);
 
 app.listen(PORT, () => {
   console.log(`Example app listening on port ${PORT}`);

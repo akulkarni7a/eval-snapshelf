@@ -1,6 +1,7 @@
 import { NativeStackScreenProps, createNativeStackNavigator } from '@react-navigation/native-stack';
 import ProductDetails from '../screens/ProductDetails';
 import Products from '../screens/Products';
+import AdminDashboard from '../screens/AdminDashboard';
 import { TouchableOpacity, Text, View, StyleSheet } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +13,7 @@ type ProductsStackParamList = {
   Products: undefined;
   ProductDetails: { id: number };
   CartModal: undefined;
+  AdminDashboard: undefined;
 };
 
 const ProductsStack = createNativeStackNavigator<ProductsStackParamList>();
@@ -55,8 +57,20 @@ const ProductsStackNav = () => {
         headerTintColor: '#141414',
         headerRight: () => <CartButton />,
       }}>
-      <ProductsStack.Screen name="Products" component={Products} options={{ headerTitle: 'Neon Shop' }} />
+      <ProductsStack.Screen 
+        name="Products" 
+        component={Products} 
+        options={({ navigation }) => ({ 
+          headerTitle: 'Neon Shop',
+          headerLeft: () => (
+            <TouchableOpacity onPress={() => navigation.navigate('AdminDashboard')}>
+              <Ionicons name="settings-outline" size={24} color="#141414" style={{ marginLeft: 10 }} />
+            </TouchableOpacity>
+          )
+        })} 
+      />
       <ProductsStack.Screen name="ProductDetails" component={ProductDetails} options={{ headerTitle: '' }} />
+      <ProductsStack.Screen name="AdminDashboard" component={AdminDashboard} options={{ headerTitle: 'Growth Metrics' }} />
       <ProductsStack.Screen name="CartModal" component={CartModal} options={{ headerShown: false, presentation: 'modal' }} />
     </ProductsStack.Navigator>
   );

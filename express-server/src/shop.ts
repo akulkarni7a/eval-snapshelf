@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { OrderItem, order_items, orders, products } from './db/schema';
 
 const pool = new Pool({ connectionString: `${process.env.DATABASE_URL}`, ssl: { rejectUnauthorized: false } });
-const db = drizzle(pool);
+export const db = drizzle(pool);
 
 // Error handler for database queries
 const handleQueryError = (err: any, res: Response) => {
@@ -62,7 +62,7 @@ router.post('/orders', async (req: Request, res: Response) => {
 
       // Update the total price of the order
       const total = orderProducts.reduce((acc: number, curr: OrderItem) => {
-        return acc + curr.total;
+        return acc + (curr.total ?? 0);
       }, 0);
 
       const [updatedOrder] = await trx

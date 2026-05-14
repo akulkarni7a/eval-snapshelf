@@ -10,10 +10,11 @@
   },
   "dependencies": {
     "dotenv": "^16.3.1",
-    "drizzle-orm": "^0.27.2",
+    "drizzle-orm": "^0.29.3",
     "express": "^4.18.2",
     "pg": "^8.11.1",
-    "postgres": "^3.3.5"
+    "postgres": "^3.3.5",
+    "typescript": "^5.3.3"
   },
   "devDependencies": {
     "@types/express": "^4.17.17",
