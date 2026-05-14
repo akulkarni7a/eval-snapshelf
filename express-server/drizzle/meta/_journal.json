@@ -8,6 +8,13 @@
       "when": 1690530346786,
       "tag": "0000_outgoing_master_chief",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1700000000000,
+      "tag": "0001_add_email_check",
+      "breakpoints": true
     }
   ]
 }

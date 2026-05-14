@@ -1,5 +1,5 @@
-import { InferModel } from 'drizzle-orm';
-import { doublePrecision, integer, pgTable, serial, text, varchar } from 'drizzle-orm/pg-core';
+import { InferModel, sql } from 'drizzle-orm';
+import { doublePrecision, integer, pgTable, serial, text, varchar, check } from 'drizzle-orm/pg-core';
 
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
@@ -15,7 +15,9 @@ export const orders = pgTable('orders', {
   id: serial('id').primaryKey(),
   customer_email: varchar('customer_email', { length: 100 }).notNull(),
   total: doublePrecision('total').default(0),
-});
+}, (table) => ({
+  emailCheck: check('email_check', sql`${table.customer_email} ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'`)
+}));
 
 export const order_items = pgTable('order_items', {
   id: serial('id').primaryKey(),

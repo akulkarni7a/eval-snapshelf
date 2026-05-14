@@ -38,10 +38,39 @@ router.get('/products/:id', async (req: Request, res: Response) => {
   }
 });
 
+const trackEvent = (eventName: string, data: any) => {
+  setImmediate(() => {
+    const safeData = { ...data };
+    if (safeData.email) delete safeData.email; // Ensure no PII is logged
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      event: eventName,
+      data: safeData
+    }));
+  });
+};
+
 // Create a new order with multiple products and a user email
 router.post('/orders', async (req: Request, res: Response) => {
   try {
-    const { email, products: orderBody } = req.body;
+    let { email, products: orderBody } = req.body;
+    
+    // Telemetry: Checkout Initiated
+    trackEvent('Checkout Initiated', { productCount: orderBody?.length || 0 });
+
+    // Sanitization Layer
+    if (typeof email === 'string') {
+      email = email.trim().toLowerCase();
+    }
+
+    if (!email || !orderBody || orderBody.length === 0) {
+      trackEvent('Validation Failed', { errorMsg: 'Missing email or products', errorCode: 'VALIDATION_ERROR' });
+      return res.status(400).json({
+        error: 'Missing required fields.',
+        code: 'VALIDATION_ERROR',
+        diagnostic: 'Please ensure your cart is not empty and you have entered an email address.'
+      });
+    }
 
     const order = await db.transaction(async (trx) => {
       const [newOrder] = await trx.insert(orders).values({ customer_email: email }).returning();
@@ -60,7 +89,6 @@ router.post('/orders', async (req: Request, res: Response) => {
         })
       );
 
-      // Update the total price of the order
       const total = orderProducts.reduce((acc: number, curr: OrderItem) => {
         return acc + curr.total;
       }, 0);
@@ -72,9 +100,28 @@ router.post('/orders', async (req: Request, res: Response) => {
         .returning();
       return { ...updatedOrder, products: orderProducts };
     });
+    
+    trackEvent('Validation Succeeded', { orderId: order.id });
+    trackEvent('Payment Attempted', { orderId: order.id });
+
     res.json(order);
-  } catch (err) {
-    handleQueryError(err, res);
+  } catch (err: any) {
+    trackEvent('Validation Failed', { errorMsg: err.message, errorCode: err.code || 'SYSTEM_ERROR' });
+    
+    if (err.code === '23514' && err.constraint === 'email_check') {
+      return res.status(400).json({ 
+        error: 'Invalid email format.', 
+        code: 'FORMAT_ERROR',
+        diagnostic: 'Please check for extra spaces or invalid characters in your email address.'
+      });
+    }
+
+    console.error('Error executing query:', err);
+    res.status(500).json({ 
+      error: 'An internal server error occurred.',
+      code: 'SYSTEM_ERROR',
+      diagnostic: 'Please try again later or contact support.'
+    });
   }
 });
 

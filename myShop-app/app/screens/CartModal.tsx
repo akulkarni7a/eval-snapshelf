@@ -17,17 +17,23 @@ const CartScreen = () => {
     clearCart: state.clearCart,
   }));
   const [email, setEmail] = useState('');
+  const [error, setError] = useState<{ error: string; code: string; diagnostic: string } | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigation = useNavigation<StackNavigation>();
 
   const onSubmitOrder = async () => {
     setSubmitting(true);
+    setError(null);
     Keyboard.dismiss();
     try {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
-      setOrder(response);
-      clearCart();
+      if (response && 'errorResponse' in response) {
+         setError(response.errorResponse);
+      } else if (response) {
+         setOrder(response as Order);
+         clearCart();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -74,7 +80,14 @@ const CartScreen = () => {
           />
           <Text style={styles.totalText}>Total: ${total.toFixed(2)}</Text>
 
-          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} />
+          {error && (
+            <View style={{ padding: 10, backgroundColor: '#ffcccc', marginTop: 10, borderRadius: 5 }}>
+              <Text style={{ color: '#cc0000', fontWeight: 'bold' }}>{error.code}</Text>
+              <Text style={{ color: '#cc0000' }}>{error.error}</Text>
+              <Text style={{ color: '#cc0000', fontSize: 12 }}>{error.diagnostic}</Text>
+            </View>
+          )}
+          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
           <TouchableOpacity style={[styles.submitButton, email === '' ? styles.inactive : null]} onPress={onSubmitOrder} disabled={email === '' || submitting}>
             <Text style={styles.submitButtonText}>{submitting ? 'Creating Order...' : 'Submit Order'}</Text>
           </TouchableOpacity>

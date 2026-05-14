@@ -48,7 +48,13 @@ export async function fetchProductDetails(productId: number): Promise<Product | 
   }
 }
 
-export async function createOrder(orderData: CreateOrder): Promise<Order | null> {
+export interface ErrorResponse {
+  error: string;
+  code: string;
+  diagnostic: string;
+}
+
+export async function createOrder(orderData: CreateOrder): Promise<Order | { errorResponse: ErrorResponse }> {
   try {
     const response = await fetch(`${API_URL}/orders`, {
       method: 'POST',
@@ -59,11 +65,12 @@ export async function createOrder(orderData: CreateOrder): Promise<Order | null>
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch order details.');
+       const errorData = await response.json();
+       return { errorResponse: errorData };
     }
     return await response.json();
   } catch (error) {
-    console.error('Error fetching order details:', error);
-    return null;
+    console.error('Error creating order:', error);
+    return { errorResponse: { error: 'Network Error', code: 'SYSTEM_ERROR', diagnostic: 'Please check your connection.' } };
   }
 }
