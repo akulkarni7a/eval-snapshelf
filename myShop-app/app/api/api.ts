@@ -48,22 +48,24 @@ export async function fetchProductDetails(productId: number): Promise<Product | 
   }
 }
 
-export async function createOrder(orderData: CreateOrder): Promise<Order | null> {
-  try {
-    const response = await fetch(`${API_URL}/orders`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(orderData),
-    });
+export async function createOrder(orderData: CreateOrder): Promise<Order> {
+  const response = await fetch(`${API_URL}/orders`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(orderData),
+  });
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch order details.');
+  if (!response.ok) {
+    let errorMessage = 'Failed to fetch order details.';
+    try {
+      const errorData = await response.json();
+      errorMessage = errorData.message || errorMessage;
+    } catch (e) {
+      // Ignored
     }
-    return await response.json();
-  } catch (error) {
-    console.error('Error fetching order details:', error);
-    return null;
+    throw new Error(errorMessage);
   }
+  return await response.json();
 }
