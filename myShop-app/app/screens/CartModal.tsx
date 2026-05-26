@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Image, KeyboardAvoidingView, ScrollView, Platform, Keyboard, Alert } from 'react-native';
 import useCartStore from '@/state/cartStore';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { Order, createOrder } from '@/api/api';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigation } from '@/navigation/ProductsStack';
 import ConfettiCannon from 'react-native-confetti-cannon';
+import { z } from 'zod';
 
 const CartScreen = () => {
   const { products, total, reduceProduct, addProduct, clearCart } = useCartStore((state) => ({
@@ -17,9 +18,27 @@ const CartScreen = () => {
     clearCart: state.clearCart,
   }));
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigation = useNavigation<StackNavigation>();
+
+  const handleEmailChange = (text: string) => {
+    setEmail(text);
+    if (text.length > 0) {
+      const result = z.string().email('Invalid email address').safeParse(text);
+      if (!result.success) {
+        setEmailError(result.error.issues[0].message);
+      } else {
+        setEmailError('');
+      }
+    } else {
+      setEmailError('');
+    }
+  };
+
+  const isEmailValid = z.string().email().safeParse(email).success;
+  const isSubmitDisabled = !isEmailValid || products.length === 0 || submitting;
 
   const onSubmitOrder = async () => {
     setSubmitting(true);
@@ -28,6 +47,8 @@ const CartScreen = () => {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
       setOrder(response);
       clearCart();
+    } catch (error: any) {
+      Alert.alert('Order Failed', error.message || 'An unexpected error occurred.');
     } finally {
       setSubmitting(false);
     }
@@ -74,8 +95,9 @@ const CartScreen = () => {
           />
           <Text style={styles.totalText}>Total: ${total.toFixed(2)}</Text>
 
-          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} />
-          <TouchableOpacity style={[styles.submitButton, email === '' ? styles.inactive : null]} onPress={onSubmitOrder} disabled={email === '' || submitting}>
+          <TextInput style={[styles.emailInput, emailError ? styles.emailInputError : null]} placeholder="Enter your email" value={email} onChangeText={handleEmailChange} />
+          {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+          <TouchableOpacity style={[styles.submitButton, isSubmitDisabled ? styles.inactive : null]} onPress={onSubmitOrder} disabled={isSubmitDisabled}>
             <Text style={styles.submitButtonText}>{submitting ? 'Creating Order...' : 'Submit Order'}</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
@@ -139,6 +161,14 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     padding: 10,
     marginTop: 10,
+  },
+  emailInputError: {
+    borderColor: 'red',
+  },
+  errorText: {
+    color: 'red',
+    marginTop: 5,
+    fontSize: 12,
   },
   submitButton: {
     backgroundColor: '#000',
