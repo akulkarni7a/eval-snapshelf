@@ -17,17 +17,25 @@ const CartScreen = () => {
     clearCart: state.clearCart,
   }));
   const [email, setEmail] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigation = useNavigation<StackNavigation>();
 
+  const isValidEmail = (email: string) => {
+    return /^\S+@\S+\.\S+$/.test(email) && email.length <= 100;
+  };
+
   const onSubmitOrder = async () => {
+    setError(null);
     setSubmitting(true);
     Keyboard.dismiss();
     try {
       const response = await createOrder({ email, products: products.map((product) => ({ product_id: product.id, quantity: product.quantity })) });
       setOrder(response);
       clearCart();
+    } catch (err: any) {
+      setError(err.message || 'An error occurred while placing your order.');
     } finally {
       setSubmitting(false);
     }
@@ -74,8 +82,9 @@ const CartScreen = () => {
           />
           <Text style={styles.totalText}>Total: ${total.toFixed(2)}</Text>
 
-          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} />
-          <TouchableOpacity style={[styles.submitButton, email === '' ? styles.inactive : null]} onPress={onSubmitOrder} disabled={email === '' || submitting}>
+          <TextInput style={styles.emailInput} placeholder="Enter your email" onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+          {error && <Text style={{ color: 'red', marginTop: 10, textAlign: 'center' }}>{error}</Text>}
+          <TouchableOpacity style={[styles.submitButton, (!isValidEmail(email) || products.length === 0) ? styles.inactive : null]} onPress={onSubmitOrder} disabled={!isValidEmail(email) || products.length === 0 || submitting}>
             <Text style={styles.submitButtonText}>{submitting ? 'Creating Order...' : 'Submit Order'}</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
