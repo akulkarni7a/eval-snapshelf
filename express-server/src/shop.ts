@@ -43,6 +43,24 @@ router.post('/orders', async (req: Request, res: Response) => {
   try {
     const { email, products: orderBody } = req.body;
 
+    if (!email || typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ error: 'Invalid Email Format' });
+    }
+
+    if (email.length > 100) {
+      return res.status(400).json({ error: 'Email exceeds maximum length of 100 characters' });
+    }
+
+    if (!orderBody || !Array.isArray(orderBody) || orderBody.length === 0) {
+      return res.status(400).json({ error: 'Order must contain at least one product' });
+    }
+
+    for (const item of orderBody) {
+      if (!item.product_id || typeof item.quantity !== 'number' || item.quantity <= 0) {
+        return res.status(400).json({ error: 'Invalid product data in order' });
+      }
+    }
+
     const order = await db.transaction(async (trx) => {
       const [newOrder] = await trx.insert(orders).values({ customer_email: email }).returning();
       const productPrices = await Promise.all(
@@ -67,7 +85,7 @@ router.post('/orders', async (req: Request, res: Response) => {
 
       const [updatedOrder] = await trx
         .update(orders)
-        .set({ total: total.toFixed(2) })
+        .set({ total: +total.toFixed(2) })
         .where(eq(orders.id, newOrder.id))
         .returning();
       return { ...updatedOrder, products: orderProducts };
